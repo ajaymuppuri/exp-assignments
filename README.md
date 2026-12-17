@@ -47,3 +47,17 @@ Remove it from `experiments.yaml` and restart the service. There is no status fi
 **Don't edit the variants, weights or their order of a live experiment.** That moves visitors
 from one variant to another and spoils the results. Add a new experiment with a new key
 instead. This rule isn't enforced by code.
+
+## How assignment works
+
+The service hashes the experiment key and visitor ID together:
+
+```
+bucket = int(sha256("<experiment>:<visitor_id>").hexdigest()[:8], 16) % 100
+```
+
+This gives a bucket from 0 to 99. Variants fill the buckets in file order by weight: with
+`control` 50 and `try_it_free` 50, buckets 0-49 get `control` and 50-99 get `try_it_free`.
+
+Nothing is stored, and the same visitor always lands in the same bucket, also after a restart.
+Because the experiment key is part of the hash, each experiment splits visitors independently.
