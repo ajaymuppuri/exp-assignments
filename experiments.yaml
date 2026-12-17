@@ -1,0 +1,8 @@
+experiments:
+  - key: pricing_button_text
+    description: Does "Try it free" get more trial starts than "Start trial"?
+    variants:
+      - name: control
+        weight: 50
+      - name: try_it_free
+        weight: 50
