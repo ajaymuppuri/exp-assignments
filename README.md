@@ -13,7 +13,39 @@ Requires [uv](https://docs.astral.sh/uv/). uv installs Python 3.12 if needed.
 ```sh
 make install   # install dependencies from uv.lock
 make test      # ruff check, ruff format check, pytest
+make run       # start the service on port 8001
 ```
+
+`make run` takes two settings:
+
+- `PORT`: the port to listen on, 8001 by default (the Metrics API uses 8000).
+- `EXPERIMENTS_FILE`: the experiments file, `experiments.yaml` by default.
+
+```sh
+make run PORT=8002 EXPERIMENTS_FILE=/path/to/experiments.yaml
+```
+
+## API
+
+```
+GET /assign?experiment=pricing_button_text&visitor_id=visitor-5
+
+{"experiment": "pricing_button_text", "visitor_id": "visitor-5", "variant": "control"}
+```
+
+`visitor_id` is the anonymous visitor ID that the app creates.
+
+| Status | When |
+|---|---|
+| 200 | The visitor's variant |
+| 404 | The experiment isn't in the experiments file |
+| 422 | `experiment` or `visitor_id` is missing, empty or only whitespace |
+
+**What the caller should do:** on a 404, a 422, or when the service is down, show `control`
+and log no exposure. On a 200, log the exposure when the variant is rendered; this service
+logs nothing.
+
+The app calls the service from its server, so there is no CORS setup.
 
 ## Defining an experiment
 
