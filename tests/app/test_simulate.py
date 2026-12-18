@@ -1,10 +1,14 @@
 import csv
+from http.cookies import SimpleCookie
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
 from app.main import create_app
 from assignments.app import create_app as create_assignment_app
+from assignments.assign import assign
+from assignments.config import load_experiments
 from scripts.simulate import simulate
 
 
@@ -52,8 +56,22 @@ def test_same_seed_same_summary(service, tmp_path):
     assert run(service, tmp_path / "c", 200, seed=7) != first
 
 
-def test_trial_rates_match_the_targets(service, tmp_path):
-    summary = run(service, tmp_path, 20000)
+def test_trial_rates_match_the_targets():
+    # 20,000 visitors through the real app take over two minutes, so this test stands in for
+    # the app with a stub that answers /pricing with the service's own assignment. The other
+    # tests above run the simulator against the real app and service.
+    experiment = load_experiments("experiments.yaml")["pricing_button_text"]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "POST":
+            return httpx.Response(200)
+        cookie = SimpleCookie(request.headers["cookie"])
+        variant = assign(experiment, cookie["visitor_id"].value)
+        return httpx.Response(200, text=f'<button data-variant="{variant}">')
+
+    with httpx.Client(transport=httpx.MockTransport(handler), base_url="http://app") as client:
+        summary = simulate(client, 20000)
+    assert total(summary, "visitors") == 20000
     for variant, target in {"control": 0.10, "try_it_free": 0.13}.items():
         counts = summary[variant]
         assert abs(counts["trials"] / counts["visitors"] - target) < 0.015
