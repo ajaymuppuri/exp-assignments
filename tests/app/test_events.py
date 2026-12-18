@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from app.events import TABLES, EventWriter
+from app.events import EventWriter
 
 NOW = datetime(2026, 12, 18, 10, 0, 0, tzinfo=UTC)
 
@@ -38,13 +38,14 @@ def test_first_flush_writes_row_and_header_only_conversions(tmp_path):
     writer.add("exposures", exposure())
     writer.flush()
     rows = read(day(tmp_path, "exposures") / "batch-0001.csv")
-    assert rows[0] == TABLES["exposures"]
+    assert rows[0] == ["event_id", "event_time", "experiment", "variant", "visitor_id"]
     assert len(rows) == 2
     event_id, event_time, experiment, variant, visitor = rows[1]
     assert event_time == "2026-12-18T10:00:00Z"
     assert uuid.UUID(event_id).version == 4
     assert (experiment, variant, visitor) == ("pricing_button_text", "control", "visitor-5")
-    assert read(day(tmp_path, "conversions") / "batch-0001.csv") == [TABLES["conversions"]]
+    conversions = read(day(tmp_path, "conversions") / "batch-0001.csv")
+    assert conversions == [["event_id", "event_time", "visitor_id", "event_name"]]
 
 
 def test_second_flush_writes_next_batch(tmp_path):
@@ -74,8 +75,10 @@ def test_rows_split_by_event_date(tmp_path):
     writer.add("exposures", exposure("a", event_time="2026-12-18T23:59:59Z"))
     writer.add("exposures", exposure("b", event_time="2026-12-19T00:00:01Z"))
     writer.flush()
-    assert len(read(day(tmp_path, "exposures") / "batch-0001.csv")) == 2
-    assert len(read(day(tmp_path, "exposures", "2026-12-19") / "batch-0001.csv")) == 2
+    first = read(day(tmp_path, "exposures") / "batch-0001.csv")
+    second = read(day(tmp_path, "exposures", "2026-12-19") / "batch-0001.csv")
+    assert [r[4] for r in first[1:]] == ["a"]
+    assert [r[4] for r in second[1:]] == ["b"]
 
 
 def test_empty_flush_writes_nothing_when_today_exists(tmp_path):

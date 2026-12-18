@@ -29,7 +29,7 @@ class EventWriter:
             raise ValueError(f"unknown table: {table}")
         row = dict(row)
         row.setdefault("event_id", str(uuid.uuid4()))
-        row.setdefault("event_time", self.now().strftime(TIME_FORMAT))
+        row.setdefault("event_time", self.now().astimezone(UTC).strftime(TIME_FORMAT))
         if set(row) != set(TABLES[table]):
             raise ValueError(f"columns for {table} must be {TABLES[table]}, got {sorted(row)}")
         with self._lock:
