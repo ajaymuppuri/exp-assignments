@@ -24,7 +24,7 @@ make run-app   # start the pricing app on port 8002
 - `EXPERIMENTS_FILE`: the experiments file, `experiments.yaml` by default.
 
 ```sh
-make run PORT=8002 EXPERIMENTS_FILE=/path/to/experiments.yaml
+make run PORT=8005 EXPERIMENTS_FILE=/path/to/experiments.yaml
 ```
 
 `make run-app` takes two settings:

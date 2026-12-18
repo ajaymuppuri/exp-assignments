@@ -96,6 +96,7 @@ def test_get_variant_sends_experiment_and_visitor_id():
         "experiment": "pricing_button_text",
         "visitor_id": "visitor-9",
     }
+    assert seen[0].extensions["timeout"]["read"] == 0.5
 
 
 def test_get_variant_returns_variant_or_none():

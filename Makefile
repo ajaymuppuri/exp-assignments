@@ -3,6 +3,7 @@
 PORT ?= 8001
 EXPERIMENTS_FILE ?= experiments.yaml
 APP_PORT ?= 8002
+ASSIGNMENT_URL ?= http://localhost:8001
 
 install:
 	uv sync --frozen
