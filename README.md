@@ -4,7 +4,7 @@ The assignment service for experiments. It answers one question: which variant d
 visitor get? The same visitor always gets the same answer, and nothing is stored.
 
 This repo holds the service and the app (`app/`). The app calls this service and shows each
-visitor their variant. Later it will log exposures and conversions; `metrics-platform` imports
+visitor their variant. It logs exposures and trial starts; `metrics-platform` imports
 those events and computes the results. This service logs no events.
 
 ## Setup
@@ -27,13 +27,16 @@ make run-app   # start the pricing app on port 8002
 make run PORT=8005 EXPERIMENTS_FILE=/path/to/experiments.yaml
 ```
 
-`make run-app` takes two settings:
+`make run-app` takes four settings:
 
 - `APP_PORT`: the port to listen on, 8002 by default.
 - `ASSIGNMENT_URL`: where the service runs, `http://localhost:8001` by default.
+- `EVENTS_DIR`: where the event files go, `data/landing` by default. To hand events to
+  metrics-platform, point it at that repo's `data/landing`.
+- `FLUSH_SECONDS`: how often buffered events are written, 5 by default.
 
 ```sh
-make run-app APP_PORT=8003 ASSIGNMENT_URL=http://localhost:8001
+make run-app APP_PORT=8003 ASSIGNMENT_URL=http://localhost:8001 EVENTS_DIR=../metrics-platform/data/landing
 ```
 
 ## The pricing app
@@ -44,6 +47,17 @@ visitor's variant of `pricing_button_text` (0.5 s timeout) and shows the button 
 `control` "Start trial", `try_it_free` "Try it free". On a 404, a 422, a timeout, a connection
 error or a variant the app doesn't know, it shows `control`. The button has a
 `data-variant` attribute with the variant shown.
+
+What the app logs:
+
+- Every `GET /pricing` that got a known variant from the service logs one `exposures` row
+  (`pricing_button_text`, the variant, the visitor ID). When it falls back to `control`, it
+  logs nothing.
+- `POST /trial` (the button) logs one `conversions` row with `event_name` `trial_started` for
+  the visitor, whatever variant they saw, and shows a "Trial started" page. A visitor without a
+  cookie gets one, as on `/pricing`.
+
+Events are flushed every `FLUSH_SECONDS` and once on shutdown (see Event files).
 
 ## API
 
