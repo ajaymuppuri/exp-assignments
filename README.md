@@ -3,8 +3,9 @@
 The assignment service for experiments. It answers one question: which variant does this
 visitor get? The same visitor always gets the same answer, and nothing is stored.
 
-This repo is one of three. The app calls this service and logs exposures and conversions.
-`metrics-platform` imports those events and computes the results. This service logs no events.
+This repo holds the service and the app (`app/`). The app calls this service and shows each
+visitor their variant. Later it will log exposures and conversions; `metrics-platform` imports
+those events and computes the results. This service logs no events.
 
 ## Setup
 
@@ -14,6 +15,7 @@ Requires [uv](https://docs.astral.sh/uv/). uv installs Python 3.12 if needed.
 make install   # install dependencies from uv.lock
 make test      # ruff check, ruff format check, pytest
 make run       # start the service on port 8001
+make run-app   # start the pricing app on port 8002
 ```
 
 `make run` takes two settings:
@@ -24,6 +26,24 @@ make run       # start the service on port 8001
 ```sh
 make run PORT=8002 EXPERIMENTS_FILE=/path/to/experiments.yaml
 ```
+
+`make run-app` takes two settings:
+
+- `APP_PORT`: the port to listen on, 8002 by default.
+- `ASSIGNMENT_URL`: where the service runs, `http://localhost:8001` by default.
+
+```sh
+make run-app APP_PORT=8003 ASSIGNMENT_URL=http://localhost:8001
+```
+
+## The pricing app
+
+`GET /pricing` shows a form with one button. The visitor ID is the `visitor_id` cookie; a visitor
+without one gets a new UUID4 cookie (HttpOnly, one year). The app asks the service for the
+visitor's variant of `pricing_button_text` (0.5 s timeout) and shows the button text for it:
+`control` "Start trial", `try_it_free` "Try it free". On a 404, a 422, a timeout, a connection
+error or a variant the app doesn't know, it shows `control`. The button has a
+`data-variant` attribute with the variant shown.
 
 ## API
 
