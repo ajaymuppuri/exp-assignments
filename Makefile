@@ -1,13 +1,18 @@
-.PHONY: install run test
+.PHONY: install run run-app test
 
 PORT ?= 8001
 EXPERIMENTS_FILE ?= experiments.yaml
+APP_PORT ?= 8002
+ASSIGNMENT_URL ?= http://localhost:8001
 
 install:
 	uv sync --frozen
 
 run:
 	EXPERIMENTS_FILE=$(EXPERIMENTS_FILE) uv run --frozen uvicorn assignments.app:app --port $(PORT)
+
+run-app:
+	ASSIGNMENT_URL=$(ASSIGNMENT_URL) uv run --frozen uvicorn app.main:app --port $(APP_PORT)
 
 test:
 	uv run --frozen ruff check .
