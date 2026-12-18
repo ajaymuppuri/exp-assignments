@@ -7,6 +7,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+from app.events import EventWriter
 from app.main import create_app
 from assignments.app import create_app as create_assignment_app
 
@@ -81,3 +82,24 @@ def test_flushes_while_running(service, tmp_path):
         while time.monotonic() < deadline and not rows(tmp_path, "exposures"):
             time.sleep(0.05)
         assert len(rows(tmp_path, "exposures")) == 1
+
+
+def test_keeps_flushing_after_a_failed_flush(service, tmp_path, monkeypatch):
+    real_flush = EventWriter.flush
+    calls = []
+
+    def flaky(self):
+        calls.append(1)
+        if len(calls) == 1:
+            raise OSError("disk full")
+        real_flush(self)
+
+    monkeypatch.setattr(EventWriter, "flush", flaky)
+    with TestClient(create_app(service, tmp_path, flush_seconds=0.1)) as client:
+        client.cookies.set("visitor_id", "visitor-1")
+        client.get("/pricing")
+        deadline = time.monotonic() + 2
+        while time.monotonic() < deadline and not rows(tmp_path, "exposures"):
+            time.sleep(0.05)
+        assert len(rows(tmp_path, "exposures")) == 1
+    assert len(calls) >= 2

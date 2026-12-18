@@ -2,6 +2,7 @@
 
 import asyncio
 import contextlib
+import logging
 import os
 import uuid
 from contextlib import asynccontextmanager
@@ -14,6 +15,8 @@ from fastapi.responses import HTMLResponse
 
 from app.assignment import get_variant
 from app.events import EventWriter
+
+logger = logging.getLogger(__name__)
 
 EXPERIMENT = "pricing_button_text"
 BUTTON_TEXT = {"control": "Start trial", "try_it_free": "Try it free"}
@@ -35,15 +38,18 @@ def create_app(
             base_url=os.environ.get("ASSIGNMENT_URL", "http://localhost:8001")
         )
     if events_dir is None:
-        events_dir = Path(os.environ.get("EVENTS_DIR", "data/landing"))
+        events_dir = Path(os.environ.get("EVENTS_DIR") or "data/landing")
     if flush_seconds is None:
-        flush_seconds = float(os.environ.get("FLUSH_SECONDS", "5"))
+        flush_seconds = float(os.environ.get("FLUSH_SECONDS") or "5")
     writer = EventWriter(events_dir)
 
     async def flush_forever() -> None:
         while True:
             await asyncio.sleep(flush_seconds)
-            await asyncio.to_thread(writer.flush)
+            try:
+                await asyncio.to_thread(writer.flush)
+            except Exception:
+                logger.exception("flush failed")
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
