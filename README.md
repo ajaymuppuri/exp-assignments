@@ -113,3 +113,30 @@ This gives a bucket from 0 to 99. Variants fill the buckets in file order by wei
 
 Nothing is stored, and the same visitor always lands in the same bucket, also after a restart.
 Because the experiment key is part of the hash, each experiment splits visitors independently.
+
+## Event files
+
+The app writes its events as landing files in `metrics-platform`'s landing format, under
+`EVENTS_DIR` (`data/landing` by default; point it at metrics-platform's `data/landing` to hand
+events over):
+
+```
+<EVENTS_DIR>/exposures/event_date=2026-12-18/batch-0001.csv
+<EVENTS_DIR>/conversions/event_date=2026-12-18/batch-0001.csv
+```
+
+Each file is a CSV with a header row. `event_date` is the UTC date of `event_time`.
+
+| Table | Columns, in this order |
+|---|---|
+| `exposures` | `event_id`, `event_time`, `experiment`, `variant`, `visitor_id` |
+| `conversions` | `event_id`, `event_time`, `visitor_id`, `event_name` |
+
+`event_id` is a UUID4 and `event_time` is UTC, like `2026-12-18T10:00:00Z`.
+
+Events are buffered in memory. Each flush writes one new batch per table and day, numbered one
+above the highest batch already in that folder, and never changes an earlier batch. A file is
+written as `.batch-NNNN.csv.tmp` and then renamed, so a reader never sees a partial file. When a
+table has no batch for today (UTC), the flush also writes a header-only one, because
+metrics-platform needs a landing file for every day of every daily table. Use one app process
+per events directory.
