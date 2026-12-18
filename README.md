@@ -16,6 +16,7 @@ make install   # install dependencies from uv.lock
 make test      # ruff check, ruff format check, pytest
 make run       # start the service on port 8001
 make run-app   # start the pricing app on port 8002
+make simulate  # send simulated visitors through the running app
 ```
 
 `make run` takes two settings:
@@ -58,6 +59,21 @@ What the app logs:
   cookie gets one, as on `/pricing`.
 
 Events are flushed every `FLUSH_SECONDS` and once on shutdown (see Event files).
+
+## Traffic simulator
+
+There are no real visitors yet, so `make simulate` sends simulated ones through the running
+app (start `make run` and `make run-app` first). Visitor `i` has the cookie `sim-<SEED>-<i>`,
+opens `/pricing`, reads the variant from the button and starts a trial with a fixed
+probability: 10% for `control`, 13% for `try_it_free`. With the 50/50 split the expected overall
+trial rate is about 11.5%. It prints the visitors and trials per variant.
+
+```sh
+make simulate VISITORS=5000 SEED=7 APP_URL=http://localhost:8003
+```
+
+Settings: `VISITORS` (1000), `SEED` (42) and `APP_URL` (`http://localhost:8002`). The same
+seed gives the same visitors, variants and trials. The rates are built in.
 
 ## API
 
