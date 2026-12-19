@@ -17,14 +17,20 @@ permissions:
   statuses: write
   pull-requests: read
 
-# One run at a time per PR, so a "pending" for a push can't land after the
-# verdict for the same commit.
-concurrency:
-  group: harness-review-${{ github.event.pull_request.number }}
-  cancel-in-progress: false
-
 jobs:
   status:
+    # Only pushes and the owner's marker reviews get here: other reviews and
+    # thread replies would otherwise queue in the group below and could cancel
+    # a queued verdict run (GitHub keeps one queued run per group).
+    if: >-
+      github.event_name == 'pull_request' ||
+      (github.event.review.author_association == 'OWNER' &&
+       startsWith(github.event.review.body, '<!-- harness:reviewer'))
+    # One run at a time per PR, so a "pending" for a push can't land after the
+    # verdict for the same commit.
+    concurrency:
+      group: harness-review-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     steps:
       - name: Pending on a new commit
@@ -37,16 +43,13 @@ jobs:
         run: |
           # Skip if the reviewer already reviewed this commit (the review's run came first).
           reviewed=$(gh api "repos/$REPO/pulls/$PR/reviews?per_page=100" \
-            --jq "[.[] | select(.commit_id == \"$SHA\" and (.body | startswith(\"<!-- harness:reviewer\")))] | length")
+            --jq "[.[] | select(.commit_id == \"$SHA\" and .author_association == \"OWNER\" and (.body | startswith(\"<!-- harness:reviewer\")))] | length")
           if [ "$reviewed" != "0" ]; then echo "Already reviewed"; exit 0; fi
           gh api "repos/$REPO/statuses/$SHA" -f context=harness/review -f state=pending \
             -f description="Waiting for the harness reviewer"
 
       - name: Verdict from the review
-        if: >-
-          github.event_name == 'pull_request_review' &&
-          github.event.review.author_association == 'OWNER' &&
-          startsWith(github.event.review.body, '<!-- harness:reviewer')
+        if: github.event_name == 'pull_request_review'
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
